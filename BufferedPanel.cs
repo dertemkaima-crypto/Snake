@@ -10,7 +10,7 @@ namespace Snake
     /// При двойной буферизации всё сначала рисуется в невидимую картинку
     /// в памяти, а потом выводится на экран одним куском.
     /// </summary>
-    public class BufferedPanel : Panel
+    public partial class BufferedPanel : Panel
     {
         public BufferedPanel()
         {
