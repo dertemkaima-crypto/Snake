@@ -10,3 +10,4 @@ D:\Makarychev\Snake15\Snake\Snake\bin\Debug\Snake.exe
 D:\Makarychev\Snake15\Snake\Snake\bin\Debug\Snake.pdb
 D:\Makarychev\Snake15\Snake\Snake\obj\Debug\Snake.exe
 D:\Makarychev\Snake15\Snake\Snake\obj\Debug\Snake.pdb
+D:\Makarychev\Snake15\Snake\Snake\obj\Debug\Snake.SettingsForm.resources
