@@ -1,25 +1,31 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.Windows.Forms;
 
 namespace Snake
 {
-    public partial class BufferedPanel : Component
+    /// <summary>
+    /// Панель с двойной буферизацией - используется как игровое поле.
+    ///
+    /// Зачем: обычная Panel при частой перерисовке мерцает. Windows сначала
+    /// заливает фон, потом рисует содержимое, и глаз успевает это заметить.
+    /// При двойной буферизации всё сначала рисуется в невидимую картинку
+    /// в памяти, а потом выводится на экран одним куском.
+    /// </summary>
+    public class BufferedPanel : Panel
     {
         public BufferedPanel()
         {
-            InitializeComponent();
-        }
+            this.DoubleBuffered = true;   // главное свойство - включаем буфер
 
-        public BufferedPanel(IContainer container)
-        {
-            container.Add(this);
-
-            InitializeComponent();
+            // Дополнительные стили отрисовки:
+            // AllPaintingInWmPaint  - весь рисунок только в ответ на сообщение Windows (без мерцания фона)
+            // UserPaint             - элемент рисуем мы сами через событие Paint
+            // OptimizedDoubleBuffer - включаем оптимизированный двойной буфер
+            // ResizeRedraw          - перерисовывать при изменении размера
+            this.SetStyle(ControlStyles.AllPaintingInWmPaint |
+                          ControlStyles.UserPaint |
+                          ControlStyles.OptimizedDoubleBuffer |
+                          ControlStyles.ResizeRedraw, true);
+            this.UpdateStyles();
         }
     }
 }

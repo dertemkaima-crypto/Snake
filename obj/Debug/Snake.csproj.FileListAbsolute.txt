@@ -1,0 +1,5 @@
+D:\Makarychev\Snake15\Snake\Snake\obj\Debug\Snake.csproj.AssemblyReference.cache
+D:\Makarychev\Snake15\Snake\Snake\obj\Debug\Snake.Form1.resources
+D:\Makarychev\Snake15\Snake\Snake\obj\Debug\Snake.Properties.Resources.resources
+D:\Makarychev\Snake15\Snake\Snake\obj\Debug\Snake.csproj.GenerateResource.cache
+D:\Makarychev\Snake15\Snake\Snake\obj\Debug\Snake.csproj.CoreCompileInputs.cache
