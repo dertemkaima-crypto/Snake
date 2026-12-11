@@ -171,6 +171,7 @@ namespace Snake
             this.labelHint.Name = "labelHint";
             this.labelHint.Size = new System.Drawing.Size(145, 120);
             this.labelHint.TabIndex = 0;
+            // 
             this.labelHint.Text = "Управление: стрелки или WASD\r\nПробел - пауза\r\nEnter - старт\r\nEsc - выход в меню\r\n" +
     "\r\nЦель: 300 очков - победа!";
             // 

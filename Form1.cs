@@ -12,6 +12,8 @@ namespace Snake
     /// </summary>
     public partial class Form1 : Form
     {
+        const int VictoryScore = 300;
+
         // =====================================================================
         // 1. ПЕРЕМЕННЫЕ СОСТОЯНИЯ ИГРЫ
         // =====================================================================
@@ -43,6 +45,7 @@ namespace Snake
         bool gameOver = false;  // игра закончена (проигрыш или победа)
         bool paused = false;    // стоит пауза
         bool started = false;   // игрок уже нажал "Старт"
+        bool isFullscreen = false; // открыто ли окно на весь экран
 
         // =====================================================================
         // 2. НАСТРОЙКИ СЛОЖНОСТИ
@@ -63,9 +66,9 @@ namespace Snake
         int ghostTicks = 0;   // призрак - проход сквозь стены, блоки и свой хвост
         int speedTicks = 0;   // золотое яблоко - временное ускорение
 
-        // Размер одной клетки в пикселях. Поле всегда 500x500, поэтому
-        // при сетке 20x20 клетка будет 25 пикселей.
-        int cellSize = 25;
+        // Размер одной клетки в пикселях вычисляется динамически в Paint()
+        // по текущему размеру панели, поэтому поле можно растягивать
+        // (например, на весь экран) без переписывания игровой логики.
 
         // Генератор случайных чисел нужен для еды, бонусов и их типов
         Random rand = new Random();
@@ -86,6 +89,33 @@ namespace Snake
         public Form1(int startLevel)
         {
             InitializeComponent();   // создаёт кнопки, панель поля и подписи
+
+            // ---- оформление в едином стиле ----
+            Theme.ApplyForm(this, "Змейка");
+            Theme.ApplyChrome(this, "Змейка", ToggleFullscreen);
+            Theme.StyleLabel(labelScore);
+            Theme.StyleLabel(labelLevel);
+            Theme.StyleLabel(labelLength);
+            Theme.StyleLabel(labelStatus);
+            Theme.StyleLabel(labelVolume);
+            Theme.StyleLabel(labelTrack);
+            Theme.StyleLabel(labelHint);
+            Theme.StyleButton(buttonStart);
+            Theme.StyleButton(buttonPause);
+            Theme.StyleButton(buttonRestart);
+            Theme.StyleButton(buttonMenu);
+            panelGame.BorderStyle = BorderStyle.None;
+            panelGame.BackColor = Color.White;
+            trackBarVolume.BackColor = Theme.Panel;
+
+            // Подсказка по управлению (с учётом полноэкранного режима по F11)
+            labelHint.Text =
+                "Кнопка [] сверху — полный экран" + Environment.NewLine +
+                "Управление: стрелки или WASD" + Environment.NewLine +
+                "Пробел — пауза, Enter — старт" + Environment.NewLine +
+                "Esc — выход в меню" + Environment.NewLine + Environment.NewLine +
+                "Цель: " + VictoryScore + " очков — победа!";
+
             level = startLevel;      // запоминаем выбранный уровень
 
             // ВАЖНО: без этого клавиши не работают, пока фокус на кнопке.
@@ -105,6 +135,8 @@ namespace Snake
             buttonPause.Click += buttonPause_Click;
             buttonRestart.Click += buttonRestart_Click;
             buttonMenu.Click += buttonMenu_Click;
+            // При изменении размера окна в полноэкранном режиме перекладываем поле
+            this.Resize += (s, e) => { if (isFullscreen) ApplyFullscreenLayout(true); };
 
             // Ползунок громкости: одна громкость и для музыки, и для звуковых эффектов
             trackBarVolume.ValueChanged += (s, e) =>
@@ -132,10 +164,13 @@ namespace Snake
 
             // При закрытии окна освобождаем таймер музыки
             this.FormClosed += (s3, e3) => music.Dispose();
+            this.FormClosed += (s3, e3) => GameSettings.FullscreenChanged -= GameSettings_FullscreenChanged;
+            GameSettings.FullscreenChanged += GameSettings_FullscreenChanged;
 
             // Готовим уровень и начальное состояние змейки
             LoadLevel();
             ResetGame();
+            SetFullscreen(GameSettings.Fullscreen);
         }
 
         // =====================================================================
@@ -153,9 +188,13 @@ namespace Snake
             obstacles.Clear();
             portals.Clear();
 
-            // Пересчитываем размер клетки: поле 500 пикселей делим на количество клеток
-            cellSize = 500 / gridSize;
-            gridBitmap = null; // заставляем перерисовать сетку под новый размер клетки
+            // Размер клетки теперь считается в Paint() по размеру панели,
+            // поэтому просто сбрасываем кэш картинки сетки.
+            if (gridBitmap != null)
+            {
+                gridBitmap.Dispose();
+                gridBitmap = null;
+            }
 
             if (level == 3)
             {
@@ -328,8 +367,8 @@ namespace Snake
             }
             else
             {
-                // Бонуса нет - с вероятностью 2% за тик создаём новый
-                if (rand.Next(100) < 2) SpawnBonus();
+                // Бонуса нет - с вероятностью BonusChance% за тик создаём новый
+                if (rand.Next(100) < GameSettings.BonusChance) SpawnBonus();
             }
 
             // ---- новая голова: сдвигаем старую голову на вектор направления ----
@@ -440,14 +479,14 @@ namespace Snake
             }
 
             // ---- проверка победы ----
-            if (score >= 300)
+            if (score >= VictoryScore)
             {
                 gameOver = true;
                 gameTimer.Stop();
                 music.Stop();
                 SoundManager.PlayWin();
                 labelStatus.Text = "Победа!";
-                MessageBox.Show("Победа! Вы набрали 300 очков.", "Змейка");
+                MessageBox.Show("Победа! Вы набрали " + VictoryScore + " очков.", "Змейка");
                 panelGame.Invalidate();
                 return;
             }
@@ -509,20 +548,28 @@ namespace Snake
         // Готовая картинка с сеткой: рисуем её один раз и переиспользуем каждый кадр.
         Bitmap gridBitmap = null;
 
-        /// <summary>Рисует линии сетки в отдельную картинку (в памяти), чтобы не делать этого каждый кадр.</summary>
+        /// <summary>Рисует линии сетки в отдельную картинку (в памяти), чтобы не делать этого каждый кадр.
+        /// Размер картинки берётся от текущей клиентской области панели, поэтому поле масштабируется.</summary>
         void BuildGridBitmap()
         {
-            int size = gridSize * cellSize;
-            gridBitmap = new Bitmap(size, size);
+            int width = panelGame.ClientSize.Width;
+            int height = panelGame.ClientSize.Height;
+            if (width <= 0 || height <= 0) return;
+
+            if (gridBitmap != null) gridBitmap.Dispose();
+            gridBitmap = new Bitmap(width, height);
 
             using (Graphics gb = Graphics.FromImage(gridBitmap))
             {
-                gb.Clear(Color.White); // белый фон поля
+                gb.Clear(Color.FromArgb(245, 248, 250));
                 for (int i = 0; i <= gridSize; i++)
                 {
-                    gb.DrawLine(gridPen, i * cellSize, 0, i * cellSize, size); // вертикальная линия
-                    gb.DrawLine(gridPen, 0, i * cellSize, size, i * cellSize); // горизонтальная линия
+                    int x = i * width / gridSize;
+                    int y = i * height / gridSize;
+                    if (x < width) gb.DrawLine(gridPen, x, 0, x, height - 1);
+                    if (y < height) gb.DrawLine(gridPen, 0, y, width - 1, y);
                 }
+                gb.DrawRectangle(Pens.DarkSlateGray, 0, 0, width - 1, height - 1);
             }
         }
 
@@ -535,30 +582,34 @@ namespace Snake
             Graphics g = e.Graphics;
 
             // Фон-сетка из готовой картинки (один DrawImage вместо десятков DrawLine)
-            if (gridBitmap == null || gridBitmap.Width != gridSize * cellSize)
+            if (gridBitmap == null ||
+                gridBitmap.Width != panelGame.ClientSize.Width ||
+                gridBitmap.Height != panelGame.ClientSize.Height)
                 BuildGridBitmap();
+            if (gridBitmap == null) return;
             g.DrawImageUnscaled(gridBitmap, 0, 0);
 
-            // Каменные блоки (серые квадраты)
+            // Каменные блоки (текстура obstacle.png или серый квадрат)
             foreach (Point p in obstacles)
-                g.FillRectangle(blockBrush, p.X * cellSize, p.Y * cellSize, cellSize, cellSize);
+                DrawCell(g, "obstacle.png", blockBrush, GetCellBounds(p), 0, false);
 
-            // Порталы (фиолетовые круги, немного меньше клетки)
+            // Порталы (текстура portal.png или фиолетовый круг)
             foreach (Point p in portals)
-                g.FillEllipse(portalBrush, p.X * cellSize + 2, p.Y * cellSize + 2, cellSize - 4, cellSize - 4);
+                DrawCell(g, "portal.png", portalBrush, GetCellBounds(p), 2, true);
 
-            // Обычная еда - красный круг
-            g.FillEllipse(foodBrush, food.X * cellSize + 2, food.Y * cellSize + 2, cellSize - 4, cellSize - 4);
+            // Обычная еда - текстура apple.png или красный круг
+            DrawCell(g, "apple.png", foodBrush, GetCellBounds(food), 2, true);
 
-            // Бонус - цвет зависит от типа
+            // Бонус - внешний вид зависит от типа
             if (bonusType != 0)
             {
                 SolidBrush b = bonusGold;                 // 1 - золотое яблоко
-                if (bonusType == 2) b = bonusScissors;    // 2 - ножницы
-                else if (bonusType == 3) b = bonusFreeze; // 3 - заморозка
-                else if (bonusType == 4) b = bonusGhost;  // 4 - призрак
+                string tex = "bonus_gold.png";
+                if (bonusType == 2) { b = bonusScissors; tex = "bonus_scissors.png"; }   // 2 - ножницы
+                else if (bonusType == 3) { b = bonusFreeze; tex = "bonus_freeze.png"; }   // 3 - заморозка
+                else if (bonusType == 4) { b = bonusGhost; tex = "bonus_ghost.png"; }     // 4 - призрак
 
-                g.FillEllipse(b, bonus.X * cellSize + 2, bonus.Y * cellSize + 2, cellSize - 4, cellSize - 4);
+                DrawCell(g, tex, b, GetCellBounds(bonus), 2, true);
             }
 
             // Змейка: голова темнее, тело светлее, при активном эффекте - полупрозрачная
@@ -569,8 +620,9 @@ namespace Snake
                 if (i == 0) b = headBrush;  // snake[0] - это голова
                 if (ghost) b = ghostBrush;
 
-                // +1 и -2 нужны, чтобы между сегментами оставался тонкий зазор
-                g.FillRectangle(b, snake[i].X * cellSize + 1, snake[i].Y * cellSize + 1, cellSize - 2, cellSize - 2);
+                // Текстура snake_head.png / snake_body.png или цветной прямоугольник.
+                DrawCell(g, i == 0 ? "snake_head.png" : "snake_body.png",
+                            b, GetCellBounds(snake[i]), 1, false);
             }
 
             // Подписи активных эффектов в левом верхнем углу поля
@@ -585,6 +637,46 @@ namespace Snake
             if (ghostTicks > 0)
                 g.DrawString("Призрак: " + (ghostTicks / 10.0).ToString("0.0") + " c",
                     timerFont, bonusGhost, 5, 22);
+        }
+
+        /// <summary>
+        /// Рисует одну клетку объекта. Если включены текстуры и файл существует —
+        /// выводит картинку, растянутую на клетку. Иначе рисует стандартную фигуру
+        /// (круг, если <paramref name="circle"/>, иначе прямоугольник) кистью <paramref name="fallback"/>.
+        /// </summary>
+        Rectangle GetCellBounds(Point cell)
+        {
+            int width = panelGame.ClientSize.Width;
+            int height = panelGame.ClientSize.Height;
+            int left = cell.X * width / gridSize;
+            int top = cell.Y * height / gridSize;
+            int right = (cell.X + 1) * width / gridSize;
+            int bottom = (cell.Y + 1) * height / gridSize;
+            return Rectangle.FromLTRB(left, top, right, bottom);
+        }
+
+        void DrawCell(Graphics g, string texFile, Brush fallback, Rectangle bounds, int inset, bool circle)
+        {
+            Rectangle target = Rectangle.FromLTRB(
+                bounds.Left + inset, bounds.Top + inset,
+                bounds.Right - inset, bounds.Bottom - inset);
+            if (target.Width <= 0 || target.Height <= 0) return;
+
+            Image img = GameSettings.UseTextures ? Textures.Get(texFile) : null;
+            if (img != null)
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                g.DrawImage(img, target);
+            }
+            else if (circle)
+            {
+                g.FillEllipse(fallback, target);
+            }
+            else
+            {
+                g.FillRectangle(fallback, target);
+            }
         }
 
         // =====================================================================
@@ -643,6 +735,10 @@ namespace Snake
             else if (e.KeyCode == Keys.Escape)
             {
                 buttonMenu_Click(sender, e);       // выход в главное меню
+            }
+            else if (e.KeyCode == Keys.F11)
+            {
+                ToggleFullscreen();                // вкл/выкл полноэкранный режим
             }
 
             panelGame.Focus(); // фокус снова на поле, чтобы следующая клавиша тоже дошла
@@ -736,6 +832,70 @@ namespace Snake
                 labelLength.Text = "Длина: " + snake.Count;
                 lastLength = snake.Count;
             }
+        }
+
+        // =====================================================================
+        // 12. ПОЛНОЭКРАННЫЙ РЕЖИМ
+        // Поле растягивается и центрируется, панель управления уезжает вправо,
+        // чтобы не перекрывать игровое поле. Возврат — та же кнопка или F11.
+        // =====================================================================
+
+        /// <summary>
+        /// Раскладывает элементы окна для полноэкранного/оконного режима.
+        /// В полноэкранном режиме поле — большой квадрат по центру, а громкость,
+        /// подсказки и кнопка переключения режима прижаты к правому краю.
+        /// </summary>
+        void ApplyFullscreenLayout(bool on)
+        {
+            if (on)
+            {
+                int cw = ClientSize.Width, ch = ClientSize.Height;
+                int left = 20, top = 70, right = 190, bottom = 20;
+                int availW = Math.Max(100, cw - left - right);
+                int availH = Math.Max(100, ch - top - bottom);
+                int s = Math.Min(availW, availH);          // сторона квадратного поля
+                int bx = left + (availW - s) / 2;
+                int by = top + (availH - s) / 2;
+                panelGame.Location = new Point(bx, by);
+                panelGame.Size = new Size(s, s);
+
+                int rx = cw - 180;
+                trackBarVolume.Location = new Point(rx, 70);
+                labelVolume.Location = new Point(rx, 115);
+                labelTrack.Location = new Point(rx, 135);
+                labelHint.Location = new Point(rx, 195);
+                labelHint.Size = new Size(170, 150);
+            }
+            else
+            {
+                panelGame.Location = new Point(12, 70);
+                panelGame.Size = new Size(500, 500);
+                trackBarVolume.Location = new Point(530, 70);
+                labelVolume.Location = new Point(530, 115);
+                labelTrack.Location = new Point(530, 135);
+                labelHint.Location = new Point(530, 195);
+                labelHint.Size = new Size(145, 120);
+            }
+            panelGame.Invalidate();
+        }
+
+        /// <summary>Переключает между полноэкранным и оконным режимом.</summary>
+        void ToggleFullscreen()
+        {
+            GameSettings.Fullscreen = !GameSettings.Fullscreen;
+        }
+
+        void GameSettings_FullscreenChanged(bool fullscreen)
+        {
+            SetFullscreen(fullscreen);
+        }
+
+        void SetFullscreen(bool fullscreen)
+        {
+            isFullscreen = fullscreen;
+            FormBorderStyle = FormBorderStyle.None;
+            WindowState = fullscreen ? FormWindowState.Maximized : FormWindowState.Normal;
+            ApplyFullscreenLayout(fullscreen);
         }
     }
 }
