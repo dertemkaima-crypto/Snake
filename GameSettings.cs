@@ -10,6 +10,23 @@ namespace Snake
     /// </summary>
     public static class GameSettings
     {
+        private static bool fullscreen;
+
+        /// <summary>Raised whenever all application windows should change display mode.</summary>
+        public static event Action<bool> FullscreenChanged;
+
+        /// <summary>Whether every open and subsequently created form uses fullscreen mode.</summary>
+        public static bool Fullscreen
+        {
+            get { return fullscreen; }
+            set
+            {
+                if (fullscreen == value) return;
+                fullscreen = value;
+                FullscreenChanged?.Invoke(fullscreen);
+            }
+        }
+
         /// <summary>Базовая скорость: интервал таймера в миллисекундах (чем меньше, тем быстрее).</summary>
         public static int BaseSpeed = 120;
 
@@ -21,5 +38,14 @@ namespace Snake
 
         /// <summary>Разрешить проходить сквозь стены (телепортация через границу поля).</summary>
         public static bool ThroughWalls = false;
+
+        /// <summary>Шанс появления бонуса за один шаг таймера, в процентах (0..15).</summary>
+        public static int BonusChance = 2;
+
+        /// <summary>Рисовать ли текстуры из папки Textures (true) или стандартные цветные фигуры (false).</summary>
+        public static bool UseTextures = true;
+
+        /// <summary>Selected difficulty preset: 0 custom, 1 easy, 2 medium, 3 hard.</summary>
+        public static int DifficultyPreset = 0;
     }
 }
