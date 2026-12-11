@@ -1,4 +1,4 @@
-﻿namespace Snake
+namespace Snake
 {
     partial class LevelSelectForm
     {
@@ -69,6 +69,7 @@
             this.buttonLevel3.TabIndex = 1;
             this.buttonLevel3.Text = "3 уровень - лабиринт";
             this.buttonLevel3.UseVisualStyleBackColor = true;
+            // 
             // 
             // LevelSelectForm
             // 
