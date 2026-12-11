@@ -1,4 +1,4 @@
-﻿using System.Windows.Forms;
+using System.Windows.Forms;
 
 namespace Snake
 {
@@ -10,7 +10,7 @@ namespace Snake
     /// При двойной буферизации всё сначала рисуется в невидимую картинку
     /// в памяти, а потом выводится на экран одним куском.
     /// </summary>
-    public partial class BufferedPanel : Panel
+    public class BufferedPanel : Panel
     {
         public BufferedPanel()
         {
