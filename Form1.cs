@@ -690,6 +690,20 @@ namespace Snake
         /// Обработчик нажатий клавиш: стрелки/WASD - движение, пробел - пауза,
         /// Enter - старт, Esc - выход в меню.
         /// </summary>
+        /// <summary>Перехватывает стрелки до стандартной навигации WinForms.</summary>
+        protected override bool ProcessDialogKey(Keys keyData)
+        {
+            Keys keyCode = keyData & Keys.KeyCode;
+            if (keyCode == Keys.Up || keyCode == Keys.Down ||
+                keyCode == Keys.Left || keyCode == Keys.Right)
+            {
+                Form1_KeyDown(this, new KeyEventArgs(keyCode));
+                return true;
+            }
+
+            return base.ProcessDialogKey(keyData);
+        }
+
         void Form1_KeyDown(object sender, KeyEventArgs e)
         {
             // Нажали клавишу - значит хотим играть, забираем фокус у кнопок
