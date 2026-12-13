@@ -15,6 +15,7 @@ namespace Snake
         /// <summary>Выбранный игроком уровень (1, 2 или 3). По умолчанию первый.</summary>
         public int SelectedLevel = 1;
 
+        /// <summary>Создаёт окно выбора уровня и связывает кнопки с соответствующими уровнями.</summary>
         public LevelSelectForm()
         {
             InitializeComponent();   // создаёт кнопки из Designer.cs
@@ -35,16 +36,20 @@ namespace Snake
             // F11 переключает полноэкранный режим
             this.KeyPreview = true;
             this.KeyDown += LevelSelectForm_KeyDown;
-            this.Resize += (s, e) => { if (isFullscreen) LayoutContent(true); };
+            this.Resize += (s, e) => responsiveLayout?.Apply(isFullscreen);
             GameSettings.FullscreenChanged += GameSettings_FullscreenChanged;
             this.FormClosed += (s, e) => GameSettings.FullscreenChanged -= GameSettings_FullscreenChanged;
 
             LayoutContent(false);
+            // Сохраняем исходную раскладку до включения полноэкранного режима.
+            responsiveLayout = new ResponsiveLayout(this);
+            this.FormClosed += (s, e) => responsiveLayout.Dispose();
             SetFullscreen(GameSettings.Fullscreen);
         }
 
         /// <summary>Находимся ли в полноэкранном режиме.</summary>
         bool isFullscreen = false;
+        ResponsiveLayout responsiveLayout;
 
         /// <summary>Центрирует содержимое в полноэкранном режиме, иначе — как в дизайнере.</summary>
         void LayoutContent(bool full)
@@ -72,17 +77,19 @@ namespace Snake
             GameSettings.Fullscreen = !GameSettings.Fullscreen;
         }
 
+        /// <summary>Обновляет окно выбора уровня при изменении общего режима отображения.</summary>
         void GameSettings_FullscreenChanged(bool fullscreen)
         {
             SetFullscreen(fullscreen);
         }
 
+        /// <summary>Переключает состояние окна и масштабирует его элементы.</summary>
         void SetFullscreen(bool fullscreen)
         {
             isFullscreen = fullscreen;
             FormBorderStyle = FormBorderStyle.None;
             WindowState = fullscreen ? FormWindowState.Maximized : FormWindowState.Normal;
-            LayoutContent(fullscreen);
+            responsiveLayout.Apply(fullscreen);
         }
 
         /// <summary>Клавиша F11 — вкл/выкл полноэкранный режим.</summary>

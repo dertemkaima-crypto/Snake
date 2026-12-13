@@ -15,6 +15,7 @@ namespace Snake
     /// </summary>
     public partial class MainMenuForm : Form
     {
+        /// <summary>Создаёт главное меню и подключает обработчики его элементов.</summary>
         public MainMenuForm()
         {
             InitializeComponent();   // создаёт кнопки и заголовок из Designer.cs
@@ -27,7 +28,7 @@ namespace Snake
             Theme.StyleButton(buttonSettings);
             Theme.StyleButton(buttonExit);
             labelSubtitle.ForeColor = Theme.TextMuted;
-            labelSubtitle.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            labelSubtitle.Font = Theme.Caption;
             labelSubtitle.AutoSize = false;
 
             this.FormBorderStyle = FormBorderStyle.None;
@@ -47,16 +48,20 @@ namespace Snake
             // F11 переключает полноэкранный режим
             this.KeyPreview = true;
             this.KeyDown += MainMenuForm_KeyDown;
-            this.Resize += (s, e) => { if (isFullscreen) LayoutContent(true); };
+            this.Resize += (s, e) => responsiveLayout?.Apply(isFullscreen);
             GameSettings.FullscreenChanged += GameSettings_FullscreenChanged;
             this.FormClosed += (s, e) => GameSettings.FullscreenChanged -= GameSettings_FullscreenChanged;
 
             LayoutContent(false); // расставляем элементы по местам
+            // Сохраняем исходную раскладку до включения полноэкранного режима.
+            responsiveLayout = new ResponsiveLayout(this);
+            this.FormClosed += (s, e) => responsiveLayout.Dispose();
             SetFullscreen(GameSettings.Fullscreen);
         }
 
         /// <summary>Хранит, находимся ли мы в полноэкранном режиме.</summary>
         bool isFullscreen = false;
+        ResponsiveLayout responsiveLayout;
 
         /// <summary>
         /// Расставляет элементы меню: по центру в полноэкранном режиме,
@@ -84,17 +89,20 @@ namespace Snake
             }
         }
 
+        /// <summary>Освобождает захват мыши перед перетаскиванием окна без рамки.</summary>
         [DllImport("user32.dll")]
         static extern bool ReleaseCapture();
 
+        /// <summary>Отправляет оконное сообщение Windows для перемещения формы.</summary>
         [DllImport("user32.dll")]
         static extern int SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
 
+        /// <summary>Настраивает заголовок окна и его управляющие кнопки.</summary>
         void SetupTitleBar()
         {
             titleBar.BackColor = Theme.Panel;
             titleBarText.ForeColor = Theme.TextLight;
-            titleBarText.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            titleBarText.Font = Theme.Caption;
 
             ConfigureChromeButton(buttonMinimize);
             ConfigureChromeButton(buttonChromeFullscreen);
@@ -108,13 +116,14 @@ namespace Snake
             titleBarText.MouseDown += TitleBar_MouseDown;
         }
 
+        /// <summary>Задаёт внешний вид кнопки заголовка и её состояния наведения.</summary>
         void ConfigureChromeButton(Button button, bool close = false)
         {
             button.FlatStyle = FlatStyle.Flat;
             button.FlatAppearance.BorderSize = 0;
             button.BackColor = Theme.Panel;
             button.ForeColor = Theme.TextLight;
-            button.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            button.Font = Theme.Caption;
             button.Cursor = Cursors.Hand;
             button.UseVisualStyleBackColor = false;
             button.MouseEnter += (s, e) =>
@@ -124,15 +133,18 @@ namespace Snake
             button.MouseLeave += (s, e) => button.BackColor = Theme.Panel;
         }
 
+        /// <summary>Позволяет перетаскивать окно за пользовательскую верхнюю панель.</summary>
         void TitleBar_MouseDown(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Left && !isFullscreen)
             {
                 ReleaseCapture();
+                // WM_NCLBUTTONDOWN вместе с HTCAPTION передаёт перемещение окна системе Windows.
                 SendMessage(Handle, 0xA1, 0xF012, 0);
             }
         }
 
+        /// <summary>Настраивает цвета наведения и ручную отрисовку текста кнопки.</summary>
         void ApplyButtonHover(Button button, bool primary)
         {
             Color normal = primary ? Theme.Accent : (button == buttonExit ? Theme.Surface : Theme.Panel);
@@ -149,6 +161,7 @@ namespace Snake
             };
         }
 
+        /// <summary>Рисует градиентный фон и масштабируемую карточку главного меню.</summary>
         void MainMenuForm_Paint(object sender, PaintEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
@@ -159,9 +172,13 @@ namespace Snake
                 e.Graphics.FillRectangle(background, ClientRectangle);
             }
 
-            Rectangle card = new Rectangle(52, 42, ClientSize.Width - 104, 434);
-            if (card.Width < 300) card.Width = 300;
-            if (card.Height > ClientSize.Height - 84) card.Height = Math.Max(200, ClientSize.Height - 84);
+            float scale = responsiveLayout == null ? 1f : responsiveLayout.Scale;
+            Point offset = responsiveLayout == null ? Point.Empty : responsiveLayout.Offset;
+            Rectangle card = new Rectangle(
+                offset.X + (int)(52 * scale),
+                offset.Y + (int)(42 * scale),
+                (int)(416 * scale),
+                (int)(434 * scale));
             using (SolidBrush cardBrush = new SolidBrush(Color.FromArgb(235, 29, 35, 48)))
             using (Pen border = new Pen(Color.FromArgb(70, Theme.Accent), 1))
             {
@@ -184,17 +201,20 @@ namespace Snake
             GameSettings.Fullscreen = !GameSettings.Fullscreen;
         }
 
+        /// <summary>Обновляет меню при изменении общего полноэкранного режима.</summary>
         void GameSettings_FullscreenChanged(bool fullscreen)
         {
             SetFullscreen(fullscreen);
         }
 
+        /// <summary>Меняет состояние окна и применяет масштаб его содержимого.</summary>
         void SetFullscreen(bool fullscreen)
         {
             isFullscreen = fullscreen;
             FormBorderStyle = FormBorderStyle.None;
             WindowState = fullscreen ? FormWindowState.Maximized : FormWindowState.Normal;
-            LayoutContent(fullscreen);
+            responsiveLayout.Apply(fullscreen);
+            Invalidate();
         }
 
         /// <summary>Клавиша F11 — вкл/выкл полноэкранный режим.</summary>

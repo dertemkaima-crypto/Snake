@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -12,18 +13,32 @@ namespace Snake
     public static class Theme
     {
         // ---- палитра ----
-        public static readonly Color Background = Color.FromArgb(24, 28, 38);    // тёмно-синий фон окна
-        public static readonly Color Panel      = Color.FromArgb(33, 39, 53);    // чуть светлее фона
-        public static readonly Color Surface    = Color.FromArgb(44, 52, 70);    // поверхности/карточки
-        public static readonly Color Accent     = Color.FromArgb(46, 204, 113);  // зелёный акцент (змейка)
-        public static readonly Color AccentDark = Color.FromArgb(35, 155, 85);   // тёмно-зелёный
-        public static readonly Color TextLight  = Color.FromArgb(236, 240, 241); // основной светлый текст
-        public static readonly Color TextMuted  = Color.FromArgb(150, 160, 175); // приглушённый текст
+        /// <summary>Основной тёмный фон окон.</summary>
+        public static readonly Color Background = Color.FromArgb(24, 28, 38);
+        /// <summary>Цвет верхних панелей и вторичных поверхностей.</summary>
+        public static readonly Color Panel = Color.FromArgb(33, 39, 53);
+        /// <summary>Цвет списков и карточек интерфейса.</summary>
+        public static readonly Color Surface = Color.FromArgb(44, 52, 70);
+        /// <summary>Основной зелёный цвет акцента.</summary>
+        public static readonly Color Accent = Color.FromArgb(46, 204, 113);
+        /// <summary>Затемнённый вариант акцента для состояний наведения.</summary>
+        public static readonly Color AccentDark = Color.FromArgb(35, 155, 85);
+        /// <summary>Основной цвет текста на тёмном фоне.</summary>
+        public static readonly Color TextLight = Color.FromArgb(236, 240, 241);
+        /// <summary>Приглушённый цвет вторичных подписей.</summary>
+        public static readonly Color TextMuted = Color.FromArgb(150, 160, 175);
 
         // ---- шрифты ----
-        public static readonly Font Heading = new Font("Segoe UI", 26, FontStyle.Bold);
-        public static readonly Font SubHead = new Font("Segoe UI", 12, FontStyle.Bold);
-        public static readonly Font Regular = new Font("Segoe UI", 10);
+        /// <summary>Единая гарнитура текста интерфейса.</summary>
+        public const string FontName = "Segoe UI";
+        /// <summary>Крупный шрифт заголовков окон и экранов.</summary>
+        public static readonly Font Heading = new Font(FontName, 26, FontStyle.Bold);
+        /// <summary>Шрифт основных акцентных кнопок.</summary>
+        public static readonly Font SubHead = new Font(FontName, 12, FontStyle.Bold);
+        /// <summary>Базовый шрифт элементов интерфейса.</summary>
+        public static readonly Font Regular = new Font(FontName, 10);
+        /// <summary>Небольшой полужирный шрифт для подписей и заголовка окна.</summary>
+        public static readonly Font Caption = new Font(FontName, 9, FontStyle.Bold);
 
         /// <summary>Применяет тему к форме: фон, цвет текста, шрифт, центрирование при показе.</summary>
         public static void ApplyForm(Form f, string title)
@@ -34,6 +49,43 @@ namespace Snake
             f.Text = title;
             f.StartPosition = FormStartPosition.CenterScreen;
             f.FormBorderStyle = FormBorderStyle.Sizable;
+            ApplyControlStyles(f.Controls);
+        }
+
+        /// <summary>Рекурсивно применяет базовые цвета и шрифты к элементам формы.</summary>
+        static void ApplyControlStyles(Control.ControlCollection controls)
+        {
+            foreach (Control control in controls)
+            {
+                control.Font = Regular;
+
+                if (control is Label)
+                {
+                    control.ForeColor = TextLight;
+                }
+                else if (control is Button)
+                {
+                    StyleButtonSecondary((Button)control);
+                }
+                else if (control is CheckBox)
+                {
+                    control.ForeColor = TextLight;
+                    control.BackColor = Background;
+                    ((CheckBox)control).UseVisualStyleBackColor = false;
+                }
+                else if (control is ComboBox)
+                {
+                    control.ForeColor = TextLight;
+                    control.BackColor = Surface;
+                    ((ComboBox)control).FlatStyle = FlatStyle.Flat;
+                }
+                else if (control is TrackBar)
+                {
+                    control.BackColor = Panel;
+                }
+
+                ApplyControlStyles(control.Controls);
+            }
         }
 
         /// <summary>Основная (акцентная) кнопка: зелёная, без рамки, с белым текстом.</summary>
@@ -95,7 +147,7 @@ namespace Snake
             titleLabel.Location = new Point(14, 11);
             titleLabel.AutoSize = true;
             titleLabel.ForeColor = TextLight;
-            titleLabel.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            titleLabel.Font = Caption;
 
             Button minimize = CreateChromeButton("_");
             Button fullscreen = CreateChromeButton("[]");
@@ -129,6 +181,7 @@ namespace Snake
             form.KeyPreview = true;
         }
 
+        /// <summary>Создаёт плоскую кнопку управления в стиле верхней панели.</summary>
         private static Button CreateChromeButton(string text, bool close = false)
         {
             Button button = new Button();
@@ -138,7 +191,8 @@ namespace Snake
             button.FlatAppearance.BorderSize = 0;
             button.BackColor = Panel;
             button.ForeColor = TextLight;
-            button.Font = new Font("Segoe UI", 9, FontStyle.Bold);
+            button.Font = Caption;
+            button.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             button.Cursor = Cursors.Hand;
             button.UseVisualStyleBackColor = false;
             button.MouseEnter += (s, e) =>
@@ -147,6 +201,7 @@ namespace Snake
             return button;
         }
 
+        /// <summary>Выравнивает системные кнопки у правого края окна.</summary>
         private static void PositionChromeButtons(Form form, Button minimize, Button fullscreen, Button close)
         {
             minimize.Location = new Point(form.ClientSize.Width - 120, 0);
@@ -154,16 +209,173 @@ namespace Snake
             close.Location = new Point(form.ClientSize.Width - 40, 0);
         }
 
+        /// <summary>Освобождает захват мыши для перемещения окна без системной рамки.</summary>
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool ReleaseCapture();
 
+        /// <summary>Передаёт Windows сообщение для перетаскивания пользовательского заголовка.</summary>
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern int SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
 
+        /// <summary>Запускает системное перемещение формы за пользовательскую верхнюю панель.</summary>
         private static void DragWindow(Form form)
         {
             ReleaseCapture();
+            // WM_NCLBUTTONDOWN и HTCAPTION сообщают Windows, что пользователь тянет заголовок окна.
             SendMessage(form.Handle, 0xA1, 0xF012, 0);
+        }
+    }
+
+    /// <summary>Сохраняет исходную раскладку формы и пересчитывает её при масштабировании.</summary>
+    sealed class ResponsiveLayout : IDisposable
+    {
+        /// <summary>Снимок исходных размеров, шрифта и привязок отдельного элемента.</summary>
+        sealed class ControlState
+        {
+            public Control Control;             // исходный контрол
+            public Rectangle Bounds;             // его положение и размер до масштабирования
+            public Font OriginalFont;            // исходный шрифт, который нужно восстановить
+            public Font ScaledFont;              // временный масштабированный шрифт
+            public bool IsDocked;                // элемент управляется Dock вместо координат
+            public AnchorStyles Anchor;           // привязка краёв до изменения размеров
+            public Size ParentClientSize;         // исходный размер родителя для расчёта отступов
+        }
+
+        readonly Form form;
+        readonly Size originalClientSize;
+        readonly List<ControlState> states = new List<ControlState>();
+        float currentScale = -1f;
+
+        /// <summary>Текущий единый коэффициент увеличения элементов.</summary>
+        public float Scale { get; private set; } = 1f;
+        /// <summary>Смещение масштабированной группы относительно центра формы.</summary>
+        public Point Offset { get; private set; } = Point.Empty;
+
+        /// <summary>Снимает исходные параметры формы и всех вложенных контролов.</summary>
+        public ResponsiveLayout(Form form)
+        {
+            this.form = form;
+            originalClientSize = form.ClientSize;
+            CaptureControls(form.Controls);
+        }
+
+        /// <summary>Сохраняет исходные параметры контролов, включая вложенные элементы.</summary>
+        void CaptureControls(Control.ControlCollection controls)
+        {
+            foreach (Control control in controls)
+            {
+                states.Add(new ControlState
+                {
+                    Control = control,
+                    Bounds = control.Bounds,
+                    OriginalFont = control.Font,
+                    IsDocked = control.Dock != DockStyle.None,
+                    Anchor = control.Anchor,
+                    ParentClientSize = control.Parent.ClientSize
+                });
+                CaptureControls(control.Controls);
+            }
+        }
+
+        /// <summary>Восстанавливает исходную раскладку либо подгоняет её под текущий размер формы.</summary>
+        public void Apply(bool enabled)
+        {
+            // Берём меньший коэффициент по ширине/высоте, чтобы вся группа поместилась без искажения пропорций.
+            float scale = enabled && originalClientSize.Width > 0 && originalClientSize.Height > 0
+                ? Math.Min((float)form.ClientSize.Width / originalClientSize.Width,
+                           (float)form.ClientSize.Height / originalClientSize.Height)
+                : 1f;
+            scale = Math.Max(0.5f, scale);
+
+            // Центрируем группу, если соотношение сторон экрана отличается от исходного окна.
+            int offsetX = enabled ? (int)((form.ClientSize.Width - originalClientSize.Width * scale) / 2f) : 0;
+            int offsetY = enabled ? (int)((form.ClientSize.Height - originalClientSize.Height * scale) / 2f) : 0;
+            Scale = scale;
+            Offset = new Point(offsetX, offsetY);
+
+            foreach (ControlState state in states)
+            {
+                Control control = state.Control;
+                Rectangle bounds = state.Bounds;
+                int x = (int)Math.Round(bounds.X * scale);
+                int y = (int)Math.Round(bounds.Y * scale);
+                int width = Math.Max(1, (int)Math.Round(bounds.Width * scale));
+                int height = Math.Max(1, (int)Math.Round(bounds.Height * scale));
+
+                if (control.Parent == form && !state.IsDocked)
+                {
+                    x += offsetX;
+                    y += offsetY;
+                }
+
+                if ((state.Anchor & AnchorStyles.Right) != 0 && !state.IsDocked)
+                {
+                    // Сохраняем исходный отступ от правого края для элементов с Anchor.Right.
+                    int parentWidth = control.Parent == form
+                        ? (int)Math.Round(originalClientSize.Width * scale)
+                        : control.Parent.ClientSize.Width;
+                    int parentOffset = control.Parent == form ? offsetX : 0;
+                    x = parentOffset + parentWidth -
+                        (int)Math.Round((state.ParentClientSize.Width - bounds.Right) * scale) - width;
+                }
+
+                if ((state.Anchor & AnchorStyles.Bottom) != 0 && !state.IsDocked)
+                {
+                    // Аналогично сохраняем нижний отступ для Anchor.Bottom.
+                    int parentHeight = control.Parent == form
+                        ? (int)Math.Round(originalClientSize.Height * scale)
+                        : control.Parent.ClientSize.Height;
+                    int parentOffset = control.Parent == form ? offsetY : 0;
+                    y = parentOffset + parentHeight -
+                        (int)Math.Round((state.ParentClientSize.Height - bounds.Bottom) * scale) - height;
+                }
+
+                if (!state.IsDocked)
+                    control.Bounds = new Rectangle(x, y, width, height);
+                else
+                    // Dock самостоятельно задаёт положение и ширину, поэтому меняем только высоту.
+                    control.Height = height;
+
+                if (Math.Abs(currentScale - scale) > 0.001f)
+                {
+                    if (state.ScaledFont != null)
+                    {
+                        control.Font = state.OriginalFont;
+                        state.ScaledFont.Dispose();
+                        state.ScaledFont = null;
+                    }
+
+                    if (Math.Abs(scale - 1f) > 0.001f)
+                    {
+                        // Создаём отдельный шрифт для масштаба, не меняя общий ресурс Theme.
+                        state.ScaledFont = new Font(state.OriginalFont.FontFamily,
+                            Math.Max(6f, state.OriginalFont.Size * scale), state.OriginalFont.Style,
+                            state.OriginalFont.Unit, state.OriginalFont.GdiCharSet,
+                            state.OriginalFont.GdiVerticalFont);
+                        control.Font = state.ScaledFont;
+                    }
+                    else
+                    {
+                        control.Font = state.OriginalFont;
+                    }
+                }
+            }
+
+            currentScale = scale;
+        }
+
+        /// <summary>Освобождает созданные шрифты и возвращает контролам исходные.</summary>
+        public void Dispose()
+        {
+            foreach (ControlState state in states)
+            {
+                if (state.ScaledFont != null)
+                {
+                    state.Control.Font = state.OriginalFont;
+                    state.ScaledFont.Dispose();
+                    state.ScaledFont = null;
+                }
+            }
         }
     }
 }

@@ -10,12 +10,13 @@ namespace Snake
     /// </summary>
     public static class GameSettings
     {
+        // Текущее значение режима, общее для всех открытых окон приложения.
         private static bool fullscreen;
 
-        /// <summary>Raised whenever all application windows should change display mode.</summary>
+        /// <summary>Сообщает открытым окнам, что нужно переключить режим отображения.</summary>
         public static event Action<bool> FullscreenChanged;
 
-        /// <summary>Whether every open and subsequently created form uses fullscreen mode.</summary>
+        /// <summary>Определяет полноэкранный режим для открытых и новых окон.</summary>
         public static bool Fullscreen
         {
             get { return fullscreen; }
@@ -45,7 +46,7 @@ namespace Snake
         /// <summary>Рисовать ли текстуры из папки Textures (true) или стандартные цветные фигуры (false).</summary>
         public static bool UseTextures = true;
 
-        /// <summary>Selected difficulty preset: 0 custom, 1 easy, 2 medium, 3 hard.</summary>
+        /// <summary>Выбранная сложность: 0 — своя настройка, 1 — лёгкая, 2 — средняя, 3 — сложная.</summary>
         public static int DifficultyPreset = 0;
     }
 }

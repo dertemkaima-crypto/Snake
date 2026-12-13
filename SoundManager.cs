@@ -79,10 +79,15 @@ namespace Snake
         }
 
         // ---- удобные обёртки для игровых событий ----
+        /// <summary>Проигрывает эффект поворота змейки.</summary>
         public static void PlayTurn() { Play("turn"); }   // поворот змейки
+        /// <summary>Проигрывает эффект поедания обычной еды.</summary>
         public static void PlayEat() { Play("eat"); }    // съели яблоко
+        /// <summary>Проигрывает эффект подбора бонуса.</summary>
         public static void PlayBonus() { Play("bonus"); }  // подобрали бонус
+        /// <summary>Проигрывает эффект столкновения.</summary>
         public static void PlayCrash() { Play("crash"); }  // столкновение
+        /// <summary>Проигрывает эффект победы.</summary>
         public static void PlayWin() { Play("win"); }    // победа
 
         /// <summary>

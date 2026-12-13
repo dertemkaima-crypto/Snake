@@ -8,6 +8,7 @@ using System.Windows.Forms;
 namespace Snake
 {
     
+    /// <summary>Воспроизводит музыку через Windows MCI и переключает найденные треки.</summary>
     public class MusicPlayer : IDisposable
     {
         // ------------------------------------------------------------------

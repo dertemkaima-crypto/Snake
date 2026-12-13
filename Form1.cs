@@ -47,6 +47,8 @@ namespace Snake
         bool started = false;   // игрок уже нажал "Старт"
         bool isFullscreen = false; // открыто ли окно на весь экран
 
+        ResponsiveLayout responsiveLayout;
+
         // =====================================================================
         // 2. НАСТРОЙКИ СЛОЖНОСТИ
         // Значения берутся из класса GameSettings, который заполняет окно настроек.
@@ -135,8 +137,9 @@ namespace Snake
             buttonPause.Click += buttonPause_Click;
             buttonRestart.Click += buttonRestart_Click;
             buttonMenu.Click += buttonMenu_Click;
-            // При изменении размера окна в полноэкранном режиме перекладываем поле
-            this.Resize += (s, e) => { if (isFullscreen) ApplyFullscreenLayout(true); };
+            responsiveLayout = new ResponsiveLayout(this);
+            this.Resize += (s, e) => responsiveLayout.Apply(isFullscreen);
+            this.FormClosed += (s, e) => responsiveLayout.Dispose();
 
             // Ползунок громкости: одна громкость и для музыки, и для звуковых эффектов
             trackBarVolume.ValueChanged += (s, e) =>
@@ -542,8 +545,8 @@ namespace Snake
         static readonly SolidBrush bonusScissors = new SolidBrush(Color.DarkGray);               // ножницы
         static readonly SolidBrush bonusFreeze = new SolidBrush(Color.LightBlue);                // заморозка
         static readonly SolidBrush bonusGhost = new SolidBrush(Color.MediumPurple);              // призрак
-        static readonly Font effectFont = new Font("Arial", 10);                                 // текст эффектов
-        static readonly Font timerFont = new Font("Arial", 9);                                   // таймер призрака
+        static readonly Font effectFont = Theme.Regular;                                          // текст эффектов
+        static readonly Font timerFont = Theme.Caption;                                           // таймер призрака
 
         // Готовая картинка с сеткой: рисуем её один раз и переиспользуем каждый кадр.
         Bitmap gridBitmap = null;
@@ -804,6 +807,7 @@ namespace Snake
             this.Close();   // управление вернётся в главное меню
         }
 
+
         // =====================================================================
         // 11. ПОДПИСИ СО СТАТИСТИКОЙ
         // =====================================================================
@@ -836,46 +840,16 @@ namespace Snake
 
         // =====================================================================
         // 12. ПОЛНОЭКРАННЫЙ РЕЖИМ
-        // Поле растягивается и центрируется, панель управления уезжает вправо,
-        // чтобы не перекрывать игровое поле. Возврат — та же кнопка или F11.
+        // Масштабирует поле и остальные элементы от исходного размера окна.
+        // Возврат к оконному режиму доступен той же кнопкой или клавишей F11.
         // =====================================================================
 
         /// <summary>
-        /// Раскладывает элементы окна для полноэкранного/оконного режима.
-        /// В полноэкранном режиме поле — большой квадрат по центру, а громкость,
-        /// подсказки и кнопка переключения режима прижаты к правому краю.
+        /// Применяет общий масштаб элементов и обновляет отрисовку игрового поля.
         /// </summary>
         void ApplyFullscreenLayout(bool on)
         {
-            if (on)
-            {
-                int cw = ClientSize.Width, ch = ClientSize.Height;
-                int left = 20, top = 70, right = 190, bottom = 20;
-                int availW = Math.Max(100, cw - left - right);
-                int availH = Math.Max(100, ch - top - bottom);
-                int s = Math.Min(availW, availH);          // сторона квадратного поля
-                int bx = left + (availW - s) / 2;
-                int by = top + (availH - s) / 2;
-                panelGame.Location = new Point(bx, by);
-                panelGame.Size = new Size(s, s);
-
-                int rx = cw - 180;
-                trackBarVolume.Location = new Point(rx, 70);
-                labelVolume.Location = new Point(rx, 115);
-                labelTrack.Location = new Point(rx, 135);
-                labelHint.Location = new Point(rx, 195);
-                labelHint.Size = new Size(170, 150);
-            }
-            else
-            {
-                panelGame.Location = new Point(12, 70);
-                panelGame.Size = new Size(500, 500);
-                trackBarVolume.Location = new Point(530, 70);
-                labelVolume.Location = new Point(530, 115);
-                labelTrack.Location = new Point(530, 135);
-                labelHint.Location = new Point(530, 195);
-                labelHint.Size = new Size(145, 120);
-            }
+            responsiveLayout.Apply(on);
             panelGame.Invalidate();
         }
 
@@ -885,11 +859,13 @@ namespace Snake
             GameSettings.Fullscreen = !GameSettings.Fullscreen;
         }
 
+        /// <summary>Применяет изменение полноэкранного режима из общих настроек.</summary>
         void GameSettings_FullscreenChanged(bool fullscreen)
         {
             SetFullscreen(fullscreen);
         }
 
+        /// <summary>Меняет состояние окна и пересчитывает раскладку для выбранного режима.</summary>
         void SetFullscreen(bool fullscreen)
         {
             isFullscreen = fullscreen;

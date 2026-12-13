@@ -15,6 +15,7 @@ namespace Snake
     /// </summary>
     public partial class SettingsForm : Form
     {
+        /// <summary>Создаёт окно и заполняет элементы текущими значениями игровых настроек.</summary>
         public SettingsForm()
         {
             InitializeComponent();   // создаёт все поля из Designer.cs
@@ -67,11 +68,14 @@ namespace Snake
             // F11 переключает полноэкранный режим
             this.KeyPreview = true;
             this.KeyDown += SettingsForm_KeyDown;
-            this.Resize += (s, e) => { if (isFullscreen) LayoutContent(true); };
+            this.Resize += (s, e) => responsiveLayout?.Apply(isFullscreen);
             GameSettings.FullscreenChanged += GameSettings_FullscreenChanged;
             this.FormClosed += (s, e) => GameSettings.FullscreenChanged -= GameSettings_FullscreenChanged;
 
             LayoutContent(false);
+            // Сохраняем исходную раскладку до включения полноэкранного режима.
+            responsiveLayout = new ResponsiveLayout(this);
+            this.FormClosed += (s, e) => responsiveLayout.Dispose();
             SetFullscreen(GameSettings.Fullscreen);
         }
 
@@ -92,6 +96,7 @@ namespace Snake
         }
 
         /// <summary>Обновляет текстовые значения рядом с ползунками.</summary>
+        /// <summary>Обновляет текстовые значения рядом с ползунками настроек.</summary>
         void UpdateLabels()
         {
             labelSpeedVal.Text = trackSpeed.Value + " мс";
@@ -101,8 +106,10 @@ namespace Snake
             labelBonusVal.Text = trackBonus.Value + " %";
         }
 
+        // Не даёт изменениям ползунков при выборе пресета переключить его на «свой».
         bool applyingPreset;
 
+        /// <summary>Применяет значения выбранного уровня сложности к элементам формы.</summary>
         void comboDifficulty_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (comboDifficulty.SelectedIndex == 0) return;
@@ -138,10 +145,12 @@ namespace Snake
             }
             finally
             {
+                // Флаг снимается и при исключении, чтобы ручное редактирование не блокировалось.
                 applyingPreset = false;
             }
         }
 
+        /// <summary>Переводит пресет в «свою настройку» после ручного изменения параметра.</summary>
         void MarkCustomDifficulty()
         {
             if (!applyingPreset && comboDifficulty.SelectedIndex != 0)
@@ -189,6 +198,7 @@ namespace Snake
 
         /// <summary>Находимся ли в полноэкранном режиме.</summary>
         bool isFullscreen = false;
+        ResponsiveLayout responsiveLayout;
 
         /// <summary>Исходные позиции элементов (запоминаются при первом вызове).</summary>
         System.Collections.Generic.Dictionary<System.Windows.Forms.Control, System.Drawing.Point> originalPos = null;
@@ -238,17 +248,19 @@ namespace Snake
             GameSettings.Fullscreen = !GameSettings.Fullscreen;
         }
 
+        /// <summary>Обновляет окно настроек при изменении общего полноэкранного режима.</summary>
         void GameSettings_FullscreenChanged(bool fullscreen)
         {
             SetFullscreen(fullscreen);
         }
 
+        /// <summary>Переключает состояние окна и масштабирует элементы настроек.</summary>
         void SetFullscreen(bool fullscreen)
         {
             isFullscreen = fullscreen;
             FormBorderStyle = FormBorderStyle.None;
             WindowState = fullscreen ? FormWindowState.Maximized : FormWindowState.Normal;
-            LayoutContent(fullscreen);
+            responsiveLayout.Apply(fullscreen);
         }
 
         /// <summary>Клавиша F11 — вкл/выкл полноэкранный режим.</summary>
